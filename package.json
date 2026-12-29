@@ -6,32 +6,14 @@
   "type": "module",
   "main": "./dist/main.js",
   "devDependencies": {
-    "@babel/core": "^7.27.4",
-    "@babel/preset-env": "^7.27.2",
-    "@types/cacheable-request": "^8.3.6",
-    "@types/electron": "^1.6.12",
-    "@types/http-cache-semantics": "^4.0.4",
-    "@types/ms": "^2.1.0",
     "@types/node": "^26.6.5",
-    "@types/responselike": "^1.0.3",
-    "@types/showdown": "^2.0.6",
-    "autoprefixer": "^10.4.21",
-    "babel-loader": "^10.0.0",
-    "css-loader": "^7.1.2",
-    "electron": "^39.8.5",
+    "electron": "^45.8.2",
     "electron-builder": "^26.15.3",
-    "postcss-loader": "^8.1.1",
-    "sass": "^1.105.1",
-    "sass-loader": "^16.0.5",
-    "style-loader": "^4.0.0",
-    "typescript": "^5.8.3",
-    "webpack": "^5.104.1"
+    "typescript": "^7.1.2"
   },
-  "dependencies": {
-    "keytar": "^7.9.0",
-    "showdown": "^2.1.0"
-  },
+  "dependencies": {},
   "scripts": {
+    "dev": "tsc && electron .",
     "start": "./dist/RebuttalClient-0.0.1.AppImage",
     "start-insecure": "./dist/RebuttalClient-0.0.1.AppImage --ignore-certificate-errors",
     "build": "./node_modules/.bin/tsc",
@@ -55,7 +37,8 @@
     ],
     "linux": {
       "target": [
-        "AppImage"
+        "AppImage",
+        "flatpak"
       ],
       "category": "Utility"
     }

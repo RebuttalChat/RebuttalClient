@@ -1,6 +1,5 @@
 import { app, BrowserWindow } from "electron";
 import path from "path";
-import keytar from 'keytar';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
