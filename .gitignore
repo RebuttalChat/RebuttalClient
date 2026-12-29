@@ -4,3 +4,4 @@ node_modules/
 thumbs.db
 .idea/
 .gitignore
+overlay-linux/target
