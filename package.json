@@ -19,7 +19,7 @@
     "build-webapp": "cd webapp && yarn run build",
     "build-overlay-linux": "cargo build --release --manifest-path overlay-linux/Cargo.toml",
     "test": "echo \"Error: no test specified\" && exit 1",
-    "build-appimg": "yarn build-overlay-linux && yarn build-webapp && yarn build && electron-builder --linux AppImage --config.extraMetadata.version=$(node scripts/resolve-version.js)"
+    "build-appimg": "yarn build-overlay-linux && yarn build-webapp && yarn build && electron-builder --linux AppImage --publish never --config.extraMetadata.version=$(node scripts/resolve-version.js)"
   },
   "build": {
     "appId": "uk.co.rebuttalchat.client",
