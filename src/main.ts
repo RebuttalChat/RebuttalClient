@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, net, safeStorage } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, net, safeStorage, shell } from "electron";
 import { ChildProcessByStdio, execFileSync, spawn } from "child_process";
 import fs from "fs";
 import type { Writable } from "stream";
@@ -362,7 +362,8 @@ async function ensureOverlayAvatar(avatarUrl: string): Promise<void> {
     const img = nativeImage.createFromBuffer(Buffer.from(arrBuf));
     if (img.isEmpty()) return;
 
-    const resized = img.resize({ width: 64, height: 64, quality: "better" });
+    const resized = img.resize({ width: 128, height: 128, quality: "better" });
+    const { width: outW, height: outH } = resized.getSize();
     const bgra = resized.toBitmap();
     // twiddle RGBA <-> BGRA
     const rgba = Buffer.allocUnsafe(bgra.length);
@@ -378,8 +379,8 @@ async function ensureOverlayAvatar(avatarUrl: string): Promise<void> {
       const msg = JSON.stringify({
         type: "avatar",
         avatar_key: avatarUrl,
-        width: 64,
-        height: 64,
+        width: outW,
+        height: outH,
         rgba_base64: rgba.toString("base64"),
       });
       overlayProc.stdin.write(msg + "\n");
@@ -448,45 +449,34 @@ function parseCssColorToRgba(
   return fallback;
 }
 
-interface OverlayUpdateIncoming {
-  in_voice: boolean;
-  peers: Array<{
-    peer_id: string;
-    name: string;
-    avatar_url?: string;
-    talking: boolean;
-    muted: boolean;
-    webcam: boolean;
-    livestream: boolean;
-    watching_me?: boolean;
-  }>;
-  theme?: {
-    font_family?: string | null;
-    bg_color?: string;
-    text_color?: string;
-    talking_color?: string;
-    rounded?: boolean;
-  };
-}
-
 const HIDDEN_OVERLAY_MSG = '{"type":"state","in_voice":false,"peers":[]}\n';
 let lastThemeJson = "";
 let lastOverlayStateMsg = "";
 let mainWindow: BrowserWindow | null = null;
 
 function createWindow() {
+  const windowIconPath = app.isPackaged
+    ? path.join(process.resourcesPath, "icons", "256x256.png")
+    : path.join(__dirname, "..", "build", "icons", "256x256.png");
+
   mainWindow = new BrowserWindow({
-    width: 1024,
-    height: 768,
-    show: false,
-    autoHideMenuBar: true,
+    width: 1280,
+    height: 800,
+    icon: windowIconPath,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
-      nodeIntegration: false,
       contextIsolation: true,
-      sandbox: false,
+      nodeIntegration: false,
     },
   });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith("https:") || url.startsWith("http:")) {
+      void shell.openExternal(url);
+    }
+    return { action: "deny" };
+  });
+
 
   const indexPath = path.join(__dirname, "..", "webapp", "dist", "index.html");
   mainWindow.loadFile(indexPath);
@@ -591,7 +581,7 @@ function startTestOverlay() {
   }
 
   const binPath = app.isPackaged
-    ? path.join(process.resourcesPath, "rebuttal-overlay")
+    ? path.join(process.resourcesPath, "bin", "rebuttal-overlay")
     : path.join(__dirname, "..", "overlay-linux", "target", "release", "rebuttal-overlay");
 
   if (!fs.existsSync(binPath)) {
@@ -618,21 +608,31 @@ function startTestOverlay() {
   overlayProc.on("exit", () => {
     overlayProc = null;
   });
-
-  overlayProc = spawn(binPath, args, {
-    stdio: ["pipe", "ignore", "inherit"],
-    env: childEnv,
-  });
-  overlayProc.on("exit", () => {
-    overlayProc = null;
-  });
 }
 
 app.on("before-quit", () => {
   overlayProc?.stdin.end();
 });
 
+app.commandLine.appendSwitch("ozone-platform-hint", "auto");
+if (process.platform === "linux") {
+  app.setDesktopName("rebuttal-client.desktop");
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+}
+
 app.whenReady().then(() => {
+  if (!gotSingleInstanceLock) return;
   registerIpcHandlers();
   createWindow();
   startTestOverlay();

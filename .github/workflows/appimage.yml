@@ -2,44 +2,48 @@ name: Build AppImage
 
 on:
   push:
-    branches: ["main"]
+    branches: ["**"]
+    tags: ["v*"]
   pull_request:
-    branches: ["main"]
-  workflow_dispatch:
 
 jobs:
-  release:
-    runs-on: ubuntu-22.04
-
+  build-appimage:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
         with:
-          cache: "yarn"
+          submodules: recursive
 
-      - name: Install Packages
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential python3 libsecret-1-dev
+          sudo apt-get install -y jq libwayland-dev libx11-dev libxcb1-dev libxcb-randr0-dev libxcb-shape0-dev
 
-      - name: Setup Yarn
-        run: yarn install --frozen-lockfile
-
-      - name: Compile
+      - name: Install Node dependencies
         run: |
-          yarn run build
-          yarn run build-webapp
+          yarn install --frozen-lockfile
+          cd webapp && yarn install --frozen-lockfile
 
-      - name: Package
-        run: yarn run build-appimg
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build AppImage
+        run: yarn build-appimg
 
       - name: Upload AppImage Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RebuttalClient-Linux-AppImage
-          path: dist/*.AppImage
+          name: RebuttalClient-linux-${{ github.ref_name }}-${{ github.sha }}
+          path: release/*.AppImage
+          retention-days: 14
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*.AppImage

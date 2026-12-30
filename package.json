@@ -1,6 +1,7 @@
 {
   "name": "rebuttal-client",
   "version": "0.0.1",
+  "desktopName": "uk.co.rebuttalchat.client",
   "description": "Desktop webapp for Rebuttal",
   "author": "trigg",
   "type": "module",
@@ -13,17 +14,19 @@
   },
   "dependencies": {},
   "scripts": {
-    "dev": "tsc && electron .",
-    "start": "./dist/RebuttalClient-0.0.1.AppImage",
-    "start-insecure": "./dist/RebuttalClient-0.0.1.AppImage --ignore-certificate-errors",
-    "build": "./node_modules/.bin/tsc",
+    "start": "sh -c './release/RebuttalClient-*.AppImage'",
+    "build": "tsc",
     "build-webapp": "cd webapp && yarn run build",
+    "build-overlay-linux": "cargo build --release --manifest-path overlay-linux/Cargo.toml",
     "test": "echo \"Error: no test specified\" && exit 1",
-    "build-appimg": "electron-builder --linux"
+    "build-appimg": "yarn build-overlay-linux && yarn build-webapp && yarn build && electron-builder --linux AppImage --config.extraMetadata.version=$(node scripts/resolve-version.js)"
   },
   "build": {
-    "appId": "com.github.rebuttalchat.client",
+    "appId": "uk.co.rebuttalchat.client",
     "productName": "RebuttalClient",
+    "directories": {
+      "output": "release"
+    },
     "files": [
       "dist/**/*",
       "package.json",
@@ -35,12 +38,28 @@
         ]
       }
     ],
+    "extraResources": [
+      {
+        "from": "overlay-linux/target/release/rebuttal-overlay",
+        "to": "bin/rebuttal-overlay"
+      },
+      {
+        "from": "build/icons",
+        "to": "icons"
+      }
+    ],
     "linux": {
       "target": [
-        "AppImage",
-        "flatpak"
+        "AppImage"
       ],
-      "category": "Utility"
+      "icon": "build/icons",
+      "category": "Network",
+      "synopsis": "Desktop client for Rebuttal voice and chat",
+      "desktop": {
+        "entry": {
+          "StartupWMClass": "rebuttal-client"
+        }
+      }
     }
   }
 }
